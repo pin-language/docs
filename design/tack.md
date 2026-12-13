@@ -428,8 +428,22 @@ importing Post importing User). `Post::paginate($page, $per_page)` returns `Post
 shape (`data`, `current_page`, `per_page`, `total`, `last_page`; per_page 1–100, else 422); the generated
 `index()` uses it.
 
-**Not done (next):** a query builder that keeps the build-time check, eager loading (`with()`), many-to-many,
-queues/jobs, mail, Blade-like templates, `make:model` for a table without an integer `id`.
+**L3 (2026-12-13): queues, schedule, cache, policies, seeders, eager loading.**
+- Queue in the app's database (`tack_jobs`, `tack_failed_jobs`; ids are random text so one SQL runs on SQLite
+  and PostgreSQL). Claiming is one `UPDATE ... WHERE id = (SELECT ...) AND (reserved_at IS NULL OR stale)
+  RETURNING`: SQLite has one writer; on PostgreSQL the second UPDATE re-checks the row after the first commits,
+  so two workers never run the same job (no `SKIP LOCKED` needed). Jobs are `app/Jobs/X.pn` (class X + handle,
+  tries, backoff); tack generates the dispatcher by job name, so a job that does not exist cannot be dispatched
+  through `X::dispatch()`. `tack queue:work` is a generated Pin program.
+- Schedule: `routes/console.pn` read at build time like routes/api.pn; frequencies become cron strings, matched
+  in Pin (`tack::cron_match`, UTC). Once per minute across copies through a primary key (`tack_schedule`).
+- Cache: database store (`tack_cache`), string values; `Cache::remember` takes `fn(): string throws`.
+- Pin needed: `flush()` (worker logs), and a clear error for a function named like a built-in (`run`, so the
+  seeder's entry is `seed()`).
+
+**Not done (next):** views (the owner does not want Blade: compare first), mail (needs an HTTP mail API through
+an egress proxy), many-to-many, a query builder that keeps the build-time check, `make:model` for a table
+without an integer `id`, password reset / e-mail verification (need mail).
 
 **Measured (2026-12-13, pin-language/benchmarks `laravel/`, branch bench/laravel):** the same two routes,
 the same JSON checked on every answer, Apple M2 with the load generator on the same machine. Pin + Tack

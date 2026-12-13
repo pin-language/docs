@@ -10,6 +10,7 @@ Part of the [Pin built-in reference](README.md). Generated from `spec/pin_builti
 | [`stream_next`](#stream_next) | The data of the next event of the stream (several `data:` lines joined with newlines; comments skipped). |
 | [`stream_last_id`](#stream_last_id) | The id of the last event read (0 before any had one). |
 | [`read_line`](#read_line) | One line of standard input, without its line ending. Fails with code 1 at the end of the input. |
+| [`flush`](#flush) | Send what was echoed so far to standard output now. |
 | [`run`](#run) | Run a program and return what it printed. There is no shell: each argument reaches the program as it is. |
 
 ## http_get
@@ -126,6 +127,30 @@ while (true) {
 - What was echoed so far is flushed before it waits, so a program answering line by line (MCP over stdio) is never stuck with its answer in a buffer.
 - Waiting does not hold the thread: other tasks keep running.
 - **PHP:** Instead of `fgets(STDIN)`.
+
+## flush
+
+```php
+flush(): void
+```
+
+Send what was echoed so far to standard output now.
+
+```php
+echo "working...";
+flush();
+echo " done\n";
+```
+
+Output:
+
+```
+working... done
+```
+
+- Output is buffered when it does not go to a terminal (a log file, a pipe), so a long-running program — a queue worker, a scheduler — should flush after each line it logs, or the lines appear late and are lost if it is killed.
+- `serve()` and `read_line()` flush by themselves.
+- **PHP:** Like `flush()` (Pin has no output buffering functions such as `ob_start()`).
 
 ## run
 

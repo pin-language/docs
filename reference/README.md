@@ -46,7 +46,7 @@ New to Pin? Start with the [language guide](../language.md). Writing Pin with an
 
 ## [Other servers and programs](client.md)
 
-[`http_get`](client.md#http_get), [`http_post`](client.md#http_post), [`http_stream`](client.md#http_stream), [`stream_next`](client.md#stream_next), [`stream_last_id`](client.md#stream_last_id), [`read_line`](client.md#read_line), [`run`](client.md#run)
+[`http_get`](client.md#http_get), [`http_post`](client.md#http_post), [`http_stream`](client.md#http_stream), [`stream_next`](client.md#stream_next), [`stream_last_id`](client.md#stream_last_id), [`read_line`](client.md#read_line), [`flush`](client.md#flush), [`run`](client.md#run)
 
 ## [Security (hashes, passwords, random)](security.md)
 
