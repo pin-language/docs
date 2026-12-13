@@ -475,9 +475,26 @@ files, which would need new syntax in the compiler).
   delete of the others then attaches: two statements, not a transaction. A pivot with a required column other
   than the two ids and int timestamps gets no attach (write your own).
 
-**Not done (next):** password reset / e-mail verification (mail is there now), a query builder that keeps
-the build-time check, model factories, `make:model` for a table without an integer `id`, WebSocket, file
-storage.
+**L6 (2026-12-13): password reset, e-mail verification, query builder, factories.**
+- One-time tokens (`tack::onetime_create/use`, table `tack_tokens`): random, only the SHA-256 stored, one purpose,
+  expiry, used up by one `DELETE ... RETURNING` (two requests with the same link cannot both pass). A new token
+  for the same user and purpose replaces the old one.
+- forgot-password answers the same for unknown addresses (Laravel says "We can't find a user with that email
+  address"; we chose not to tell who is registered), rate-limited per IP and per address; reset ends every
+  session (`session_end_all`). Verification: `email_verified_at` in the skeleton's users table, a 24-hour link
+  mailed at sign-up, the `verified` middleware. Links use `APP_URL`.
+- Query builder: Pin refuses SQL built from anything but literals (design G6), so a builder that takes column
+  names at run time cannot exist. `make:model` writes a `Query` class per model instead: a typed method per
+  column and operator code, and one `rows()` method that turns the codes into SQL through if/elseif over
+  literals. Values are parameters. Methods copy the query (immutable, unlike Laravel's), so a base query can be
+  reused. `delete()` without a where is refused. `tack check` rejects a literal operator the builder does not know.
+  The SQL fragments come from the schema when the model is made: after a schema change, `make:model --force`
+  (the model's other literal SQL is checked at build and points at the change).
+- Factories: `tack make:factory X` from the schema (fake values by column name; parents through their factory)
+  and `tack::fake_*`. No sequences or states: edit the file.
+
+**Not done (next):** `orWhere` and joins in the builder, `make:model` for a table without an integer `id`,
+WebSocket, file storage, SMTP.
 
 **Measured (2026-12-13, pin-language/benchmarks `laravel/`, branch bench/laravel):** the same two routes,
 the same JSON checked on every answer, Apple M2 with the load generator on the same machine. Pin + Tack
