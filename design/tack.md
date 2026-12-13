@@ -493,7 +493,10 @@ files, which would need new syntax in the compiler).
 - Factories: `tack make:factory X` from the schema (fake values by column name; parents through their factory)
   and `tack::fake_*`. No sequences or states: edit the file.
 
-**Not done (next):** `orWhere` and joins in the builder, `make:model` for a table without an integer `id`,
+- OR as `whereAny([query, ...])`: always parenthesised. Laravel's `orWhere` after a scope gives
+  `user_id = ? AND a OR b`, which returns other users' rows; with whereAny that cannot be written.
+
+**Not done (next):** joins in the builder, `make:model` for a table without an integer `id`,
 WebSocket, file storage, SMTP.
 
 **Measured (2026-12-13, pin-language/benchmarks `laravel/`, branch bench/laravel):** the same two routes,
