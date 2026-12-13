@@ -435,7 +435,9 @@ queues/jobs, mail, Blade-like templates, `make:model` for a table without an int
 the same JSON checked on every answer, Apple M2 with the load generator on the same machine. Pin + Tack
 153.6k / 86.3k req/s (hello / one SQLite row), Laravel for Rust 0.3.0 103.8k / 53.8k: about 1.5× the
 throughput and a fifth of the memory (1.8–2.5 MB vs 10.8–14.9 MB), **but a worse p99** (5.5 / 10.7 ms vs
-2.2 / 3.1 ms; not explained yet). Laravel PHP ran only on `artisan serve` (~930 req/s at 8 connections, a
+2.2 / 3.1 ms). Cause: the client shared the 8 cores, and a Pin connection stays on one worker, so a worker the
+OS deschedules holds up its connections; Tokio steals work. With the client held to 2 CPUs Pin's p99 is lower
+(1.2 vs 1.5 ms, 2.1 vs 3.0 ms). Work stealing in Pin's scheduler is the open item. Laravel PHP ran only on `artisan serve` (~930 req/s at 8 connections, a
 development server, not a production figure).
 
 ## Implementation order
