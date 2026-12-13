@@ -373,6 +373,60 @@ routes/orders/index.pn:7: SQL: no column "qyt" in table orders (columns: id, ite
 routes/a/[id].pn and routes/a/[slug].pn match the same paths: keep one
 ```
 
+## Laravel style (L1, built 2026-12-13)
+
+**Why.** Laravel announced "Laravel for Rust" (first public beta, 1 Dec 2026, on Axum/Tokio; Laravel's own
+benchmark on its own cloud claims 18× Laravel PHP's throughput). It brings Laravel's conventions to people who
+learn Rust. Pin's position: the same conventions **without learning a new language**, since Pin already reads
+like PHP. Owner's decision (2026-12-13, option A): give Tack a Laravel-shaped surface on top of what it has,
+not a port of Laravel. A port (option B) would need inheritance, interfaces and global state in the language,
+against memory safety > speed > clarity.
+
+**What a Laravel developer finds** (`tack new myapi --laravel [--pg]`):
+
+| Laravel | Tack (Laravel style) |
+|---|---|
+| `routes/api.php` (prefix `/api`), `routes/web.php` | `routes/api.pn` (prefix `/api`), `routes/web.pn` — the same `Route::` lines |
+| `Route::get('/p/{id}', [C::class, 'show'])`, `C::show(...)`, `'C@show'` | the same |
+| `Route::middleware('auth')->prefix('x')->name('x.')->group(function () {...})` | the same; one middleware per group, the inner one applies |
+| `Route::apiResource('posts', C::class)->only([...])/->except([...])` | the same; `{post}` (singular), only the actions the controller exports |
+| `->where('path', '.*')`, `->name('...')` | the same (`.*` only: types come from the parameter) |
+| `app/Http/Controllers/PostController.php` class | `app/Http/Controllers/PostController.pn`: exported functions |
+| FormRequest + `rules()` | `app/Http/Requests/StorePostRequest.pn`: a body class whose constructor runs `tack::Validator` with Laravel's rule strings; 422 `{"message", "errors"}` as Laravel |
+| Eloquent model | `app/Models/Post.pn`: class + `Post::all() / find() / findOrFail() / create() / destroy()`, `$post->save() / delete()`, SQL generated from the schema and checked at build |
+| `$hidden = ['password']` | `password` / `remember_token` are left out of the class, so never in JSON |
+| `auth:sanctum` | `app/Http/Middleware/Auth.pn` (token or cookie session, SHA-256 stored) |
+| `php artisan make:model -m / make:controller --api --model / make:request / make:middleware / make:test / make:migration`, `route:list`, `serve`, `migrate` | `tack make:...` the same names, `tack route:list`, `tack serve`, `tack migrate` |
+| `config/database.php` | `app/DB.pn` (`DB::connection()`) and `tack.json` |
+
+**What stays Tack (on purpose):**
+- **Deny by default.** A route outside a middleware group does not build; `'public'` (built in) opens routes
+  on purpose. Laravel's default is public.
+- **Routes are read at build time**, not run: no closures as actions, no variables, no `Route::resource`
+  (HTML forms), `match` / `any` / `view` / `redirect` (each refused with what to write instead).
+- **One guard per route** ("middleware" returns who is asking). New: guards are per method, so
+  `GET /posts/{post}` can be public while `DELETE` needs `auth` — which file routes could not do.
+- **No query builder** (yet): queries are functions in the model file with literal SQL, checked against the
+  migrations when you build (a wrong column is a build error with file and line). A builder would move that
+  check to run time.
+- Rules: an unknown rule or a rule without its value (`max`) is a build error when the rule string is a
+  literal. Types are static, so `string` / `integer` rules are no-ops and a wrong JSON type is a 400 from the
+  JSON reader, not a 422.
+
+**One language change it needed** (Pin, `resolve_type`): a module named like its class — `app/Models/Post.pn`
+holding `export class Post` — gives the class as plain `Post` after `import app/Models/Post;`, while
+`Post::find()` stays the module's function. Without it every model would be `Post::Post`. A local class of
+the same name wins (as before).
+
+**Nullable columns.** `db_*` values are one-type lists of strings, so a model writes NULL as
+`CASE WHEN ? = '1' THEN NULL ELSE CAST(? AS TEXT) END` (works on SQLite and PostgreSQL). A `list<?string>`
+for SQL values in Pin itself would be cleaner — open item.
+
+**Not done (next):** relationships (`hasMany`, `belongsTo` → generated functions), pagination
+(`->paginate()` shape), a query builder that keeps the build-time check, queues/jobs, mail, Blade-like
+templates, `make:model` for a table without an integer `id`, a benchmark against Laravel for Rust (both
+must give the same output; caveats next to the numbers).
+
 ## Implementation order
 
 1. **M1** — package core (`tack::Req`, errors), file routing + 404/405/308, path and query parameters,

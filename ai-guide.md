@@ -31,7 +31,9 @@ so fix and re-check. Exit code 0 = ok, 1 = compile error or run-time panic, 2 = 
   file is — the same path from every file, no `../`); call
   `prices::price($x)`. Only `export function ...` / `export class ...` can be used from another file
   (`new prices::Item(...)`, type `prices::Item`). Imported files contain only functions, classes and imports.
-  `import util/text as t;` for folders and short names.
+  `import util/text as t;` for folders and short names. A file named like the class it exports
+  (`Models/Product.pn` with `export class Product`) gives the class as plain `Product` after
+  `import Models/Product;` — `new Product(...)`, `Product $p` — while `Product::find()` calls its functions.
 
 ## The rules that matter
 
