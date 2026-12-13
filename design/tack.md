@@ -496,8 +496,19 @@ files, which would need new syntax in the compiler).
 - OR as `whereAny([query, ...])`: always parenthesised. Laravel's `orWhere` after a scope gives
   `user_id = ? AND a OR b`, which returns other users' rows; with whereAny that cannot be written.
 
+**L7 (2026-12-13): files.** Pin strings are UTF-8 (design/strings.md ST1) and the server answers 400 to a body
+that is not, so binary bytes can never be a Pin value. Files therefore split: text files come through
+multipart/form-data (`tack::file`, parsed in Pin) and can be kept on the "database" disk (`tack_files`,
+`Storage::put/get/download`, served as an attachment with nosniff and a sandbox CSP); binary files go from the
+client straight to S3-compatible storage with presigned URLs (`tack::s3_presign`, SigV4 query auth, path-style
+URLs). SigV4 chains HMACs over raw keys; PHP's raw output cannot exist under ST1, so Pin got
+`hash_hmac_hex(, , )` (the key as hex). Checked: Pin's chain gives the signature of AWS's
+documented presigned-URL example, and tack's URL equals an independent Python SigV4. Not checked against a live
+S3/R2 (no account or MinIO in the test environment). Pin also got PHP's `\x`, octal, `\u{...}`, `\e \v \f`
+escapes; one that would make a string that is not UTF-8 is a compile error.
+
 **Not done (next):** joins in the builder, `make:model` for a table without an integer `id`,
-WebSocket, file storage, SMTP.
+WebSocket, SMTP, a local-disk Storage (Pin has no file built-ins: a language decision).
 
 **Measured (2026-12-13, pin-language/benchmarks `laravel/`, branch bench/laravel):** the same two routes,
 the same JSON checked on every answer, Apple M2 with the load generator on the same machine. Pin + Tack
