@@ -507,8 +507,15 @@ documented presigned-URL example, and tack's URL equals an independent Python Si
 S3/R2 (no account or MinIO in the test environment). Pin also got PHP's `\x`, octal, `\u{...}`, `\e \v \f`
 escapes; one that would make a string that is not UTF-8 is a compile error.
 
+**L8 (2026-12-13): a local disk.** The owner chose to give Pin file built-ins (design/files.md: whole text files,
+`throws` with HTTP-like codes, UTF-8 only, atomic replace). `Storage` now has two disks for text files, chosen
+by `FILESYSTEM_DISK` as in Laravel: `database` (the default, shared by every copy of the app) and `local`
+(files under `STORAGE_ROOT`, default `storage/app`; content type from the extension). The path check got
+stricter for it: no part may start with `.` (no `.env`, `.git`). Tested: examples/blog's ExportTest runs on
+both disks. Binary files still go to S3/R2 only (a `.png` is not UTF-8).
+
 **Not done (next):** joins in the builder, `make:model` for a table without an integer `id`,
-WebSocket, SMTP, a local-disk Storage (Pin has no file built-ins: a language decision).
+WebSocket, SMTP.
 
 **Measured (2026-12-13, pin-language/benchmarks `laravel/`, branch bench/laravel):** the same two routes,
 the same JSON checked on every answer, Apple M2 with the load generator on the same machine. Pin + Tack

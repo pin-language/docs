@@ -48,6 +48,10 @@ New to Pin? Start with the [language guide](../language.md). Writing Pin with an
 
 [`http_get`](client.md#http_get), [`http_post`](client.md#http_post), [`http_stream`](client.md#http_stream), [`stream_next`](client.md#stream_next), [`stream_last_id`](client.md#stream_last_id), [`read_line`](client.md#read_line), [`flush`](client.md#flush), [`run`](client.md#run)
 
+## [Files](files.md)
+
+[`file_get_contents`](files.md#file_get_contents), [`file_put_contents`](files.md#file_put_contents), [`FILE_APPEND`](files.md#file_append), [`file_exists`](files.md#file_exists), [`is_file`](files.md#is_file), [`is_dir`](files.md#is_dir), [`filesize`](files.md#filesize), [`unlink`](files.md#unlink), [`mkdir`](files.md#mkdir), [`scandir`](files.md#scandir)
+
 ## [Security (hashes, passwords, random)](security.md)
 
 [`env`](security.md#env), [`filter_var`](security.md#filter_var), [`FILTER_VALIDATE_EMAIL`](security.md#filter_validate_email), [`FILTER_VALIDATE_URL`](security.md#filter_validate_url), [`FILTER_VALIDATE_IP`](security.md#filter_validate_ip), [`FILTER_VALIDATE_INT`](security.md#filter_validate_int), [`FILTER_VALIDATE_FLOAT`](security.md#filter_validate_float), [`FILTER_VALIDATE_BOOL`](security.md#filter_validate_bool), [`FILTER_VALIDATE_BOOLEAN`](security.md#filter_validate_boolean), [`hash`](security.md#hash), [`hash_hmac`](security.md#hash_hmac), [`hash_hmac_hex`](security.md#hash_hmac_hex), [`hash_equals`](security.md#hash_equals), [`random_token`](security.md#random_token), [`random_int`](security.md#random_int), [`password_hash`](security.md#password_hash), [`password_verify`](security.md#password_verify)
