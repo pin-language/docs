@@ -429,9 +429,14 @@ shape (`data`, `current_page`, `per_page`, `total`, `last_page`; per_page 1–10
 `index()` uses it.
 
 **Not done (next):** a query builder that keeps the build-time check, eager loading (`with()`), many-to-many,
-queues/jobs, mail, Blade-like templates, `make:model` for a table without an integer `id`, a benchmark against
-Laravel for Rust (needs Rust ≥ 1.99 and the `laravel-rust` crate; both must give the same output, caveats next
-to the numbers).
+queues/jobs, mail, Blade-like templates, `make:model` for a table without an integer `id`.
+
+**Measured (2026-12-13, pin-language/benchmarks `laravel/`, branch bench/laravel):** the same two routes,
+the same JSON checked on every answer, Apple M2 with the load generator on the same machine. Pin + Tack
+153.6k / 86.3k req/s (hello / one SQLite row), Laravel for Rust 0.3.0 103.8k / 53.8k: about 1.5× the
+throughput and a fifth of the memory (1.8–2.5 MB vs 10.8–14.9 MB), **but a worse p99** (5.5 / 10.7 ms vs
+2.2 / 3.1 ms; not explained yet). Laravel PHP ran only on `artisan serve` (~930 req/s at 8 connections, a
+development server, not a production figure).
 
 ## Implementation order
 
