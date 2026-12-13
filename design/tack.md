@@ -418,14 +418,20 @@ holding `export class Post` — gives the class as plain `Post` after `import ap
 `Post::find()` stays the module's function. Without it every model would be `Post::Post`. A local class of
 the same name wins (as before).
 
-**Nullable columns.** `db_*` values are one-type lists of strings, so a model writes NULL as
-`CASE WHEN ? = '1' THEN NULL ELSE CAST(? AS TEXT) END` (works on SQLite and PostgreSQL). A `list<?string>`
-for SQL values in Pin itself would be cleaner — open item.
+**Nullable columns** (L2, same day): Pin's `db_*` value lists now take null items (`[$name, null]`,
+`list<?string>`, `?int` / `?float` lists) as SQL NULL on SQLite and PostgreSQL, so models bind NULL directly.
 
-**Not done (next):** relationships (`hasMany`, `belongsTo` → generated functions), pagination
-(`->paginate()` shape), a query builder that keeps the build-time check, queues/jobs, mail, Blade-like
-templates, `make:model` for a table without an integer `id`, a benchmark against Laravel for Rust (both
-must give the same output; caveats next to the numbers).
+**Relationships and pages** (L2): for every `x_id` column `make:model` writes `Post::whereX_id($id)`
+(`whereUserId`; Laravel's `$user->posts`), and when `app/Models/X.pn` exists and does not import this model, a
+`$post->x()` method (belongsTo). hasMany lives on the child's side because Pin refuses import cycles (User
+importing Post importing User). `Post::paginate($page, $per_page)` returns `Post::Page` in Laravel's JSON
+shape (`data`, `current_page`, `per_page`, `total`, `last_page`; per_page 1–100, else 422); the generated
+`index()` uses it.
+
+**Not done (next):** a query builder that keeps the build-time check, eager loading (`with()`), many-to-many,
+queues/jobs, mail, Blade-like templates, `make:model` for a table without an integer `id`, a benchmark against
+Laravel for Rust (needs Rust ≥ 1.99 and the `laravel-rust` crate; both must give the same output, caveats next
+to the numbers).
 
 ## Implementation order
 
