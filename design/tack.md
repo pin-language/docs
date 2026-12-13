@@ -514,7 +514,17 @@ by `FILESYSTEM_DISK` as in Laravel: `database` (the default, shared by every cop
 stricter for it: no part may start with `.` (no `.env`, `.git`). Tested: examples/blog's ExportTest runs on
 both disks. Binary files still go to S3/R2 only (a `.png` is not UTF-8).
 
-**Not done (next):** joins in the builder, `make:model` for a table without an integer `id`,
+**L9 (2026-12-13): related tables in the query builder.** For each table a model belongs to (an `X_id` column
+whose plural is a table), the builder gets `whereXColumn`, `whereXColumnIn`, `whereXColumnNull/NotNull` and
+`orderByXColumn[Desc]` for the parent's columns (not its `id`, not hidden ones, not a name the model already
+uses). Laravel spells this `whereRelation('user', 'name', ...)` or an explicit `join`. Built as subqueries
+(`user_id IN (SELECT id FROM users WHERE name = ?)`, `ORDER BY (SELECT name FROM users WHERE users.id =
+posts.user_id)`), not as a JOIN: the SQL keeps one table in FROM, so no column becomes ambiguous, rows are never
+repeated, `count()`/`delete()`/`whereAny` work unchanged, and every fragment is still a literal (G6). Two
+conditions on the parent are about the same parent row because the key picks one. Not built: has-many
+(`whereHas`), which would need the child model and an import cycle; many-to-many already has `whereTagId`.
+
+**Not done (next):** `whereHas` for has-many, `make:model` for a table without an integer `id`,
 WebSocket, SMTP.
 
 **Measured (2026-12-13, pin-language/benchmarks `laravel/`, branch bench/laravel):** the same two routes,
