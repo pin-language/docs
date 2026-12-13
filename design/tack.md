@@ -459,9 +459,25 @@ files, which would need new syntax in the compiler).
   (inside `<script>` or a URL attribute the value is still only HTML-escaped: do not put user data there),
   template inheritance at run time.
 
-**Not done (next):** mail (needs an HTTP mail API through
-an egress proxy), many-to-many, a query builder that keeps the build-time check, `make:model` for a table
-without an integer `id`, password reset / e-mail verification (need mail).
+**L5 (2026-12-13): mail, many-to-many.**
+- Mail: `tack::Mail` (to, subject, html, text, from), `mail_send` / `mail_queue` (a built-in job `tack:mail`
+  in the same queue) / `mail_sent`. Mailer from the environment like Laravel's .env: `log` (default, rows in
+  `tack_mail_log`; what tests read) or `http` (JSON to `MAIL_URL`, Bearer `MAIL_KEY`; the shape of Resend's API
+  from memory, not checked against its current docs). No SMTP: Pin has no raw sockets and TLS stays in a proxy
+  (design/tls.md). The address is checked with `FILTER_VALIDATE_EMAIL` and a subject with a line break is
+  refused. `tack make:mail X` writes app/Mail/X.pn (a `build()` returning tack::Mail from a view) and the
+  `app/Mail.pn` facade (`Mail::send`, `Mail::queue`, `Mail::sent`).
+- Many-to-many: `make:model` finds pivot tables named as in Laravel (`post_tag`: both singulars, alphabetical,
+  with `post_id` and `tag_id`) and writes, on each side, `attachX` / `detachX` / `syncXs` methods and a
+  `whereYId()` reader joined through the pivot. Neither model imports the other (Pin modules cannot import in a
+  cycle), so both sides get them. attach is `INSERT ... SELECT ... WHERE NOT EXISTS` (no duplicate without
+  needing a unique key; `CAST(? AS BIGINT)` because PostgreSQL cannot type bare parameters there); sync is a
+  delete of the others then attaches: two statements, not a transaction. A pivot with a required column other
+  than the two ids and int timestamps gets no attach (write your own).
+
+**Not done (next):** password reset / e-mail verification (mail is there now), a query builder that keeps
+the build-time check, model factories, `make:model` for a table without an integer `id`, WebSocket, file
+storage.
 
 **Measured (2026-12-13, pin-language/benchmarks `laravel/`, branch bench/laravel):** the same two routes,
 the same JSON checked on every answer, Apple M2 with the load generator on the same machine. Pin + Tack
