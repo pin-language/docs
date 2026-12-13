@@ -441,7 +441,25 @@ shape (`data`, `current_page`, `per_page`, `total`, `last_page`; per_page 1–10
 - Pin needed: `flush()` (worker logs), and a clear error for a function named like a built-in (`run`, so the
   seeder's entry is `seed()`).
 
-**Not done (next):** views (the owner does not want Blade: compare first), mail (needs an HTTP mail API through
+**L4 (2026-12-13): views.** The owner did not want Blade; compared with what Node (JSX, EJS, Nunjucks), Go
+(html/template, templ) and Rust (Askama, Maud, Tera/MiniJinja; Laravel for Rust uses Jinja) use, the owner chose
+Twig/Jinja-style template files compiled at build time, like Askama (over templ/JSX-style components in .pn
+files, which would need new syntax in the compiler).
+- `resources/views/**/*.html`; tags `params`, `import`, `extends`/`block`, `include [with]`, `if`/`elseif`/`else`,
+  `for [$k,] $v in` (+ `else` when empty), `set`; `{{ e }}` is always `htmlspecialchars(strval(e))`,
+  `{{ raw(s) }}` writes a string as it is.
+- tack writes `_tack_views.pn`: one function per template (`view::posts_index(...)`: tack::Res, `..._html`:
+  string). Layouts are inlined into the child at build time, so a page is one function that appends to one
+  string; nothing is parsed or read at run time. `{% params %}` makes the types: the generated module is compiled
+  in `tack check`/`build`, and a Pin error in it is reported at the template's file and line (wrong type, null not
+  checked, misspelt property, missing layout parameter, wrong include arguments: tests/bad/view_*).
+- A tag (or comment) alone on its line leaves nothing behind; a tag inside a line leaves the line alone
+  (Mustache's "standalone" rule; Jinja needs trim_blocks + lstrip_blocks for the same).
+- Not built: filters (`|upper` — call the function: `{{ strtoupper($x) }}`), macros, auto-escaping by context
+  (inside `<script>` or a URL attribute the value is still only HTML-escaped: do not put user data there),
+  template inheritance at run time.
+
+**Not done (next):** mail (needs an HTTP mail API through
 an egress proxy), many-to-many, a query builder that keeps the build-time check, `make:model` for a table
 without an integer `id`, password reset / e-mail verification (need mail).
 
