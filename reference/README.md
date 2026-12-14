@@ -26,7 +26,7 @@ New to Pin? Start with the [language guide](../language.md). Writing Pin with an
 
 ## [HTTP](http.md)
 
-[`serve`](http.md#serve), [`http_status`](http.md#http_status), [`request_header`](http.md#request_header), [`request_has_header`](http.md#request_has_header), [`request_ip`](http.md#request_ip), [`response_header`](http.md#response_header), [`url_path`](http.md#url_path), [`query_param`](http.md#query_param), [`query_has`](http.md#query_has), [`form_param`](http.md#form_param), [`form_has`](http.md#form_has), [`request_deadline`](http.md#request_deadline), [`sse_start`](http.md#sse_start), [`sse_send`](http.md#sse_send), [`sse_send_id`](http.md#sse_send_id), [`sse_comment`](http.md#sse_comment)
+[`serve`](http.md#serve), [`http_status`](http.md#http_status), [`request_header`](http.md#request_header), [`request_has_header`](http.md#request_has_header), [`request_ip`](http.md#request_ip), [`response_header`](http.md#response_header), [`url_path`](http.md#url_path), [`query_param`](http.md#query_param), [`query_has`](http.md#query_has), [`form_param`](http.md#form_param), [`form_has`](http.md#form_has), [`request_deadline`](http.md#request_deadline), [`sse_start`](http.md#sse_start), [`sse_send`](http.md#sse_send), [`sse_send_id`](http.md#sse_send_id), [`sse_comment`](http.md#sse_comment), [`ws_start`](http.md#ws_start), [`ws_receive`](http.md#ws_receive), [`ws_send`](http.md#ws_send)
 
 ## [Database (SQLite)](database.md)
 
@@ -46,7 +46,7 @@ New to Pin? Start with the [language guide](../language.md). Writing Pin with an
 
 ## [Other servers and programs](client.md)
 
-[`http_get`](client.md#http_get), [`http_post`](client.md#http_post), [`http_stream`](client.md#http_stream), [`stream_next`](client.md#stream_next), [`stream_last_id`](client.md#stream_last_id), [`read_line`](client.md#read_line), [`flush`](client.md#flush), [`run`](client.md#run)
+[`http_get`](client.md#http_get), [`http_post`](client.md#http_post), [`http_stream`](client.md#http_stream), [`stream_next`](client.md#stream_next), [`stream_last_id`](client.md#stream_last_id), [`read_line`](client.md#read_line), [`flush`](client.md#flush), [`run`](client.md#run), [`smtp_send`](client.md#smtp_send)
 
 ## [Files](files.md)
 

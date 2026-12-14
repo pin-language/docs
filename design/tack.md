@@ -524,8 +524,15 @@ repeated, `count()`/`delete()`/`whereAny` work unchanged, and every fragment is 
 conditions on the parent are about the same parent row because the key picks one. Not built: has-many
 (`whereHas`), which would need the child model and an import cycle; many-to-many already has `whereTagId`.
 
-**Not done (next):** `whereHas` for has-many, `make:model` for a table without an integer `id`,
-WebSocket, SMTP.
+**L10 (2026-12-14, owner: "do all of it, don't ask"):** `whereHasPosts()`, `whereDoesntHavePosts()` and
+`whereHasPostViews(...)` on the parent's builder (subqueries on the child's `X_id`; each child condition is its
+own subquery, unlike Laravel's closure). Mail: `MAIL_MAILER=smtp` through Pin's `smtp_send()` (design/smtp.md);
+Tack builds the MIME (RFC 2047 subject, base64 UTF-8 parts). WebSockets: `Route::ws('/chat/{room}', [C::class,
+'join'])` runs the middleware, refuses a browser `Origin` other than `APP_URL` / `WS_ALLOWED_ORIGINS` with 403,
+then `ws_start()` (design/websocket.md) and the action runs the socket; examples/blog has a chat room over the Hub.
+
+**Not done (next):** `make:model` for a table without an integer `id`; WebSocket tried only with a Python
+client (no browser, no proxy); SMTP only against a fake server.
 
 **Measured (2026-12-13, pin-language/benchmarks `laravel/`, branch bench/laravel):** the same two routes,
 the same JSON checked on every answer, Apple M2 with the load generator on the same machine. Pin + Tack

@@ -12,6 +12,7 @@ Part of the [Pin built-in reference](README.md). Generated from `spec/pin_builti
 | [`read_line`](#read_line) | One line of standard input, without its line ending. Fails with code 1 at the end of the input. |
 | [`flush`](#flush) | Send what was echoed so far to standard output now. |
 | [`run`](#run) | Run a program and return what it printed. There is no shell: each argument reaches the program as it is. |
+| [`smtp_send`](#smtp_send) | Hand one e-mail to an SMTP server (a relay next to the program): the envelope addresses and the whole message. |
 
 ## http_get
 
@@ -176,3 +177,23 @@ exit code 3
 - A non-zero exit fails with the exit code as the error code and the start of stderr as the message; 127 when the program cannot be started; 504 when it runs longer than `$ms` (it is killed).
 - The program reads nothing on stdin; output above 64 MB is cut.
 - **PHP:** Instead of `exec()` / `shell_exec()` / `proc_open()`, which go through a shell.
+
+## smtp_send
+
+```php
+smtp_send(string $server, string $from, list<string> $to, string $message, int $ms): void throws
+```
+
+Hand one e-mail to an SMTP server (a relay next to the program): the envelope addresses and the whole message.
+
+```php
+$msg = "From: app@example.com\r\nTo: ann@example.com\r\nSubject: Hello\r\n\r\nHi Ann\r\n";
+try smtp_send("127.0.0.1:1025", "app@example.com", ["ann@example.com"], $msg, 10000);
+```
+
+(Starts a server; not run in the docs.)
+
+- Plain SMTP without STARTTLS or AUTH, like the http client: send to a relay on the same machine or network (Postfix as a smarthost, a provider's agent, Mailpit while developing) and let it do TLS and log in to the provider (design/smtp.md).
+- `$message` is the whole message, headers first; line endings become CRLF and a line starting with `.` is escaped. Addresses must be plain (`name@host`, no spaces, `<>` or quotes) or the call fails with 400 before anything is sent.
+- Fails with 502 when the server refuses (its reply is in the message), 502 when it cannot connect, 504 when it does not answer within `$ms`. At most 100 recipients and 32 MB. Waiting does not hold the thread.
+- **PHP:** Instead of `mail()` (which hands the message to a local sendmail).
