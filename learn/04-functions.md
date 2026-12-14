@@ -121,8 +121,8 @@ Output:
 
 ## What is not there (yet)
 
-Default parameter values, named arguments, variadic `...$args`, closures (`function () {}`, `fn() =>`) and
-classes. Write named functions and pass every argument.
+Variadic `...$args`. Default parameter values (`int $limit = 20`), named arguments (`page("tea", desc: true)`)
+and closures (`fn($x) => $x * 2`) do exist: see the [language guide](../language.md#functions).
 
 ## Try it
 

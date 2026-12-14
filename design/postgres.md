@@ -73,6 +73,12 @@ echo db_json($db, $sql, $ps);
 - G3's `?` rewrite then happens at run time for these (cheap: the pieces are known to be literals).
 - This keeps the guarantee — nothing a client sends can become SQL text — while allowing real search
   endpoints. (Prior art: "trusted types" for DOM sinks; Go's `database/sql` relies on discipline instead.)
+- **As built, extended in 0.11 (2026-12-14):** a literal piece may also be (1) a call to a function whose every
+  return is built from literal pieces and its string parameters, when the call's string arguments are literal
+  (pin-language/pin#8); (2) an item of a list or map whose every write is literal pieces (`$cols[$i]`, `$m[$k]`),
+  with no `foreach &$v` or `&$xs`; (3) a ternary whose both sides are literal pieces. Why: the flat rule made
+  Tack's generated query builder one branch per column x operator (853 `elseif` for 60 columns, pin#7 / tack#3),
+  and made a column whitelist impossible to write. The analysis stays flow-insensitive (every write counts).
 
 ### G7 — credentials from the environment
 New built-in `env(string $name): string` (`""` when unset). A `postgres://` URL written as a literal in the

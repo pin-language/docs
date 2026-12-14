@@ -440,7 +440,10 @@ not fit panics (a bug); under Tack, `tack check` compares the columns with the c
 - Optional filters and sorting: build the SQL in a variable **from literals only**, choosing pieces with `if`;
   values still go in `?`: `$sql = "SELECT id, item FROM orders WHERE 1 = 1"; if ($item != "") { $sql .= " AND
   item = ?"; $ps[] = $item; } if ($sort == "qty") { $sql .= " ORDER BY qty"; }`. Appending a non-literal
-  (`$sql .= $sort`) does not compile. Secrets such as a database URL: `env("DATABASE_URL")`.
+  (`$sql .= $sort`) does not compile. Also literal: an item of a list or map built only from literals (a
+  whitelist: `$cols = ["name" => "name", "newest" => "id"]; $sql .= $cols[$key];` after checking
+  `array_key_exists`), `$desc ? " DESC" : ""`, and a function that returns only literals (shared SQL written
+  once). Secrets such as a database URL: `env("DATABASE_URL")`.
 - **PostgreSQL**: the same functions — `$db = db_open(env("DATABASE_URL"));` with
   `postgres://user:password@host/name` (a `postgres://` literal in the code does not compile). Differences:
   no `db_last_id` (it panics) — use `$r = db_query($db, "INSERT ... VALUES (?) RETURNING id", [...]);
@@ -565,7 +568,8 @@ initialize, ids, notifications and errors; its README has a complete server.
 | `file_get_contents($path)`, `fopen`/`fwrite` | `try file_get_contents($path)` / `try file_put_contents($path, $text [, FILE_APPEND])`: whole files, UTF-8 text only, failures are errors (not `false`) |
 | Swoole / ReactPHP coroutines, `Promise` | `$t = go f(); ... try await $t;` |
 | `foreach ($xs as &$x)` | the same (not for bools); the `&` variable is gone after the loop |
-| default parameter values `int $n = 1` | the same, literals only, last in the list (no named arguments) |
+| default parameter values `int $n = 1` | the same, literals only, last in the list |
+| named arguments `f(1, status: "open")` | the same for your functions, methods and constructors (not built-ins); evaluated in parameter order |
 
 ## Built-ins (complete list)
 
