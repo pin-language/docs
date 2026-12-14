@@ -20,6 +20,9 @@ Part of the [Pin built-in reference](README.md). Generated from `spec/pin_builti
 | [`sse_send`](#sse_send) | Send one event (`data:` lines; a newline in the text starts a new line). |
 | [`sse_send_id`](#sse_send_id) | Send one event with an id; a reconnecting browser sends it back as the `Last-Event-ID` header. |
 | [`sse_comment`](#sse_comment) | Send a comment line (`: text`): clients ignore it; it keeps an idle stream from being closed. |
+| [`ws_start`](#ws_start) | Answer a WebSocket upgrade (101); from here on the request is a WebSocket until the handler returns. |
+| [`ws_receive`](#ws_receive) | The next text message from the client, waiting at most `$ms` (other tasks keep running). |
+| [`ws_send`](#ws_send) | Send a text message to the client. |
 
 ## serve
 
@@ -366,3 +369,91 @@ serve(8080, "handle");
 ```
 
 (Starts a server; not run in the docs.)
+
+## ws_start
+
+```php
+ws_start(): void throws
+```
+
+Answer a WebSocket upgrade (101); from here on the request is a WebSocket until the handler returns.
+
+```php
+function handle(string $method, string $path, string $body): string throws {
+    try ws_start();
+    while (true) {
+        $m = try ws_receive(60000) catch ($e) { return ""; };   // 499: the client left; 504: nothing in 60 s
+        try ws_send("you said: " . $m);
+    }
+    return "";
+}
+serve(8080, "handle");
+```
+
+(Starts a server; not run in the docs.)
+
+- Fails with 400 when the request is not an upgrade (`Upgrade: websocket`, `Connection: Upgrade`, version 13, a key). Response headers added before it go out with the 101.
+- A request deadline (`request_deadline()`) no longer applies once the socket is open. When the handler returns, the server sends a normal close (1000) and closes the connection.
+- Pin does not check `Origin`: a browser sends cookies with a WebSocket from any site, so a handler that trusts a session cookie must compare `request_header("Origin")` with its own site (Tack's `Route::ws` does).
+- **PHP:** PHP needs an extension or a separate server (Ratchet, Swoole, Laravel Reverb) for this.
+
+## ws_receive
+
+```php
+ws_receive(int $ms): string throws
+```
+
+The next text message from the client, waiting at most `$ms` (other tasks keep running).
+
+```php
+function handle(string $method, string $path, string $body): string throws {
+    try ws_start();
+    $m = try ws_receive(5000) catch ($e) { "nothing (" . $e->code . ")"; };
+    try ws_send($m);
+    return "";
+}
+serve(8080, "handle");
+```
+
+(Starts a server; not run in the docs.)
+
+- Fails with 504 when no message came in time (the socket stays usable), 499 when the client closed or left (every wait of the request ends then, so other tasks stop too).
+- Text messages only, at most 1 MB: Pin strings are UTF-8 (strings.md ST1). A binary message closes the socket with 1003 (fails 415), text that is not UTF-8 with 1007 (400), a larger message with 1009 (413), a broken frame with 1002 (400). Fragments are joined; pings are answered.
+- Only the handler's own task may call it (it panics in a `go` task); any task of the request may `ws_send()`.
+
+## ws_send
+
+```php
+ws_send(string $text): void throws
+```
+
+Send a text message to the client.
+
+```php
+function forward(string $room): int {
+    $sub = hub_subscribe($room);
+    while (true) {
+        $m = try hub_next($sub, 30000) catch ($e) {
+            if ($e->code == 504) { continue; }
+            return 0;                                  // the client left
+        };
+        try { ws_send($m); } catch ($e) { return 0; }
+    }
+    return 0;
+}
+function handle(string $method, string $path, string $body): string throws {
+    try ws_start();
+    $t = go forward("chat");                            // Hub messages to this client
+    while (true) {
+        $m = try ws_receive(60000) catch ($e) { break; };
+        hub_publish("chat", $m);                       // this client's messages to everyone
+    }
+    $n = await $t;
+    return "";
+}
+serve(8080, "handle");
+```
+
+(Starts a server; not run in the docs.)
+
+- Fails with 499 when the client is gone, 503 when it reads so slowly that 1 MB waits to be sent.

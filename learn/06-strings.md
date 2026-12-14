@@ -65,6 +65,13 @@ Output:
 TEA | CAKE | COFFEE
 ```
 
+## Escapes
+
+Double-quoted strings take PHP's escapes: `\n \t \r \\ \$ \"`, `\e \v \f`, `\x41` (hex), `\101` (octal)
+and `\u{e9}` or `\u{1F600}` (a Unicode character). Single-quoted strings keep backslashes as written. Because
+every Pin string is UTF-8, an escape may spell the bytes of a character (`"\xc3\xa9"` is `"é"`) but never a byte
+that is not text: `"\x89"` does not compile.
+
 ## Thai text and bytes
 
 Pin strings are always valid UTF-8. Thai characters take 3 bytes each, so `strlen` and `substr` count bytes,

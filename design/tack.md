@@ -373,6 +373,176 @@ routes/orders/index.pn:7: SQL: no column "qyt" in table orders (columns: id, ite
 routes/a/[id].pn and routes/a/[slug].pn match the same paths: keep one
 ```
 
+## Laravel style (L1, built 2026-12-13)
+
+**Why.** Laravel announced "Laravel for Rust" (first public beta, 1 Dec 2026, on Axum/Tokio; Laravel's own
+benchmark on its own cloud claims 18× Laravel PHP's throughput). It brings Laravel's conventions to people who
+learn Rust. Pin's position: the same conventions **without learning a new language**, since Pin already reads
+like PHP. Owner's decision (2026-12-13, option A): give Tack a Laravel-shaped surface on top of what it has,
+not a port of Laravel. A port (option B) would need inheritance, interfaces and global state in the language,
+against memory safety > speed > clarity.
+
+**What a Laravel developer finds** (`tack new myapi --laravel [--pg]`):
+
+| Laravel | Tack (Laravel style) |
+|---|---|
+| `routes/api.php` (prefix `/api`), `routes/web.php` | `routes/api.pn` (prefix `/api`), `routes/web.pn` — the same `Route::` lines |
+| `Route::get('/p/{id}', [C::class, 'show'])`, `C::show(...)`, `'C@show'` | the same |
+| `Route::middleware('auth')->prefix('x')->name('x.')->group(function () {...})` | the same; one middleware per group, the inner one applies |
+| `Route::apiResource('posts', C::class)->only([...])/->except([...])` | the same; `{post}` (singular), only the actions the controller exports |
+| `->where('path', '.*')`, `->name('...')` | the same (`.*` only: types come from the parameter) |
+| `app/Http/Controllers/PostController.php` class | `app/Http/Controllers/PostController.pn`: exported functions |
+| FormRequest + `rules()` | `app/Http/Requests/StorePostRequest.pn`: a body class whose constructor runs `tack::Validator` with Laravel's rule strings; 422 `{"message", "errors"}` as Laravel |
+| Eloquent model | `app/Models/Post.pn`: class + `Post::all() / find() / findOrFail() / create() / destroy()`, `$post->save() / delete()`, SQL generated from the schema and checked at build |
+| `$hidden = ['password']` | `password` / `remember_token` are left out of the class, so never in JSON |
+| `auth:sanctum` | `app/Http/Middleware/Auth.pn` (token or cookie session, SHA-256 stored) |
+| `php artisan make:model -m / make:controller --api --model / make:request / make:middleware / make:test / make:migration`, `route:list`, `serve`, `migrate` | `tack make:...` the same names, `tack route:list`, `tack serve`, `tack migrate` |
+| `config/database.php` | `app/DB.pn` (`DB::connection()`) and `tack.json` |
+
+**What stays Tack (on purpose):**
+- **Deny by default.** A route outside a middleware group does not build; `'public'` (built in) opens routes
+  on purpose. Laravel's default is public.
+- **Routes are read at build time**, not run: no closures as actions, no variables, no `Route::resource`
+  (HTML forms), `match` / `any` / `view` / `redirect` (each refused with what to write instead).
+- **One guard per route** ("middleware" returns who is asking). New: guards are per method, so
+  `GET /posts/{post}` can be public while `DELETE` needs `auth` — which file routes could not do.
+- **No query builder** (yet): queries are functions in the model file with literal SQL, checked against the
+  migrations when you build (a wrong column is a build error with file and line). A builder would move that
+  check to run time.
+- Rules: an unknown rule or a rule without its value (`max`) is a build error when the rule string is a
+  literal. Types are static, so `string` / `integer` rules are no-ops and a wrong JSON type is a 400 from the
+  JSON reader, not a 422.
+
+**One language change it needed** (Pin, `resolve_type`): a module named like its class — `app/Models/Post.pn`
+holding `export class Post` — gives the class as plain `Post` after `import app/Models/Post;`, while
+`Post::find()` stays the module's function. Without it every model would be `Post::Post`. A local class of
+the same name wins (as before).
+
+**Nullable columns** (L2, same day): Pin's `db_*` value lists now take null items (`[$name, null]`,
+`list<?string>`, `?int` / `?float` lists) as SQL NULL on SQLite and PostgreSQL, so models bind NULL directly.
+
+**Relationships and pages** (L2): for every `x_id` column `make:model` writes `Post::whereX_id($id)`
+(`whereUserId`; Laravel's `$user->posts`), and when `app/Models/X.pn` exists and does not import this model, a
+`$post->x()` method (belongsTo). hasMany lives on the child's side because Pin refuses import cycles (User
+importing Post importing User). `Post::paginate($page, $per_page)` returns `Post::Page` in Laravel's JSON
+shape (`data`, `current_page`, `per_page`, `total`, `last_page`; per_page 1–100, else 422); the generated
+`index()` uses it.
+
+**L3 (2026-12-13): queues, schedule, cache, policies, seeders, eager loading.**
+- Queue in the app's database (`tack_jobs`, `tack_failed_jobs`; ids are random text so one SQL runs on SQLite
+  and PostgreSQL). Claiming is one `UPDATE ... WHERE id = (SELECT ...) AND (reserved_at IS NULL OR stale)
+  RETURNING`: SQLite has one writer; on PostgreSQL the second UPDATE re-checks the row after the first commits,
+  so two workers never run the same job (no `SKIP LOCKED` needed). Jobs are `app/Jobs/X.pn` (class X + handle,
+  tries, backoff); tack generates the dispatcher by job name, so a job that does not exist cannot be dispatched
+  through `X::dispatch()`. `tack queue:work` is a generated Pin program.
+- Schedule: `routes/console.pn` read at build time like routes/api.pn; frequencies become cron strings, matched
+  in Pin (`tack::cron_match`, UTC). Once per minute across copies through a primary key (`tack_schedule`).
+- Cache: database store (`tack_cache`), string values; `Cache::remember` takes `fn(): string throws`.
+- Pin needed: `flush()` (worker logs), and a clear error for a function named like a built-in (`run`, so the
+  seeder's entry is `seed()`).
+
+**L4 (2026-12-13): views.** The owner did not want Blade; compared with what Node (JSX, EJS, Nunjucks), Go
+(html/template, templ) and Rust (Askama, Maud, Tera/MiniJinja; Laravel for Rust uses Jinja) use, the owner chose
+Twig/Jinja-style template files compiled at build time, like Askama (over templ/JSX-style components in .pn
+files, which would need new syntax in the compiler).
+- `resources/views/**/*.html`; tags `params`, `import`, `extends`/`block`, `include [with]`, `if`/`elseif`/`else`,
+  `for [$k,] $v in` (+ `else` when empty), `set`; `{{ e }}` is always `htmlspecialchars(strval(e))`,
+  `{{ raw(s) }}` writes a string as it is.
+- tack writes `_tack_views.pn`: one function per template (`view::posts_index(...)`: tack::Res, `..._html`:
+  string). Layouts are inlined into the child at build time, so a page is one function that appends to one
+  string; nothing is parsed or read at run time. `{% params %}` makes the types: the generated module is compiled
+  in `tack check`/`build`, and a Pin error in it is reported at the template's file and line (wrong type, null not
+  checked, misspelt property, missing layout parameter, wrong include arguments: tests/bad/view_*).
+- A tag (or comment) alone on its line leaves nothing behind; a tag inside a line leaves the line alone
+  (Mustache's "standalone" rule; Jinja needs trim_blocks + lstrip_blocks for the same).
+- Not built: filters (`|upper` — call the function: `{{ strtoupper($x) }}`), macros, auto-escaping by context
+  (inside `<script>` or a URL attribute the value is still only HTML-escaped: do not put user data there),
+  template inheritance at run time.
+
+**L5 (2026-12-13): mail, many-to-many.**
+- Mail: `tack::Mail` (to, subject, html, text, from), `mail_send` / `mail_queue` (a built-in job `tack:mail`
+  in the same queue) / `mail_sent`. Mailer from the environment like Laravel's .env: `log` (default, rows in
+  `tack_mail_log`; what tests read) or `http` (JSON to `MAIL_URL`, Bearer `MAIL_KEY`; the shape of Resend's API
+  from memory, not checked against its current docs). No SMTP: Pin has no raw sockets and TLS stays in a proxy
+  (design/tls.md). The address is checked with `FILTER_VALIDATE_EMAIL` and a subject with a line break is
+  refused. `tack make:mail X` writes app/Mail/X.pn (a `build()` returning tack::Mail from a view) and the
+  `app/Mail.pn` facade (`Mail::send`, `Mail::queue`, `Mail::sent`).
+- Many-to-many: `make:model` finds pivot tables named as in Laravel (`post_tag`: both singulars, alphabetical,
+  with `post_id` and `tag_id`) and writes, on each side, `attachX` / `detachX` / `syncXs` methods and a
+  `whereYId()` reader joined through the pivot. Neither model imports the other (Pin modules cannot import in a
+  cycle), so both sides get them. attach is `INSERT ... SELECT ... WHERE NOT EXISTS` (no duplicate without
+  needing a unique key; `CAST(? AS BIGINT)` because PostgreSQL cannot type bare parameters there); sync is a
+  delete of the others then attaches: two statements, not a transaction. A pivot with a required column other
+  than the two ids and int timestamps gets no attach (write your own).
+
+**L6 (2026-12-13): password reset, e-mail verification, query builder, factories.**
+- One-time tokens (`tack::onetime_create/use`, table `tack_tokens`): random, only the SHA-256 stored, one purpose,
+  expiry, used up by one `DELETE ... RETURNING` (two requests with the same link cannot both pass). A new token
+  for the same user and purpose replaces the old one.
+- forgot-password answers the same for unknown addresses (Laravel says "We can't find a user with that email
+  address"; we chose not to tell who is registered), rate-limited per IP and per address; reset ends every
+  session (`session_end_all`). Verification: `email_verified_at` in the skeleton's users table, a 24-hour link
+  mailed at sign-up, the `verified` middleware. Links use `APP_URL`.
+- Query builder: Pin refuses SQL built from anything but literals (design G6), so a builder that takes column
+  names at run time cannot exist. `make:model` writes a `Query` class per model instead: a typed method per
+  column and operator code, and one `rows()` method that turns the codes into SQL through if/elseif over
+  literals. Values are parameters. Methods copy the query (immutable, unlike Laravel's), so a base query can be
+  reused. `delete()` without a where is refused. `tack check` rejects a literal operator the builder does not know.
+  The SQL fragments come from the schema when the model is made: after a schema change, `make:model --force`
+  (the model's other literal SQL is checked at build and points at the change).
+- Factories: `tack make:factory X` from the schema (fake values by column name; parents through their factory)
+  and `tack::fake_*`. No sequences or states: edit the file.
+
+- OR as `whereAny([query, ...])`: always parenthesised. Laravel's `orWhere` after a scope gives
+  `user_id = ? AND a OR b`, which returns other users' rows; with whereAny that cannot be written.
+
+**L7 (2026-12-13): files.** Pin strings are UTF-8 (design/strings.md ST1) and the server answers 400 to a body
+that is not, so binary bytes can never be a Pin value. Files therefore split: text files come through
+multipart/form-data (`tack::file`, parsed in Pin) and can be kept on the "database" disk (`tack_files`,
+`Storage::put/get/download`, served as an attachment with nosniff and a sandbox CSP); binary files go from the
+client straight to S3-compatible storage with presigned URLs (`tack::s3_presign`, SigV4 query auth, path-style
+URLs). SigV4 chains HMACs over raw keys; PHP's raw output cannot exist under ST1, so Pin got
+`hash_hmac_hex(, , )` (the key as hex). Checked: Pin's chain gives the signature of AWS's
+documented presigned-URL example, and tack's URL equals an independent Python SigV4. Not checked against a live
+S3/R2 (no account or MinIO in the test environment). Pin also got PHP's `\x`, octal, `\u{...}`, `\e \v \f`
+escapes; one that would make a string that is not UTF-8 is a compile error.
+
+**L8 (2026-12-13): a local disk.** The owner chose to give Pin file built-ins (design/files.md: whole text files,
+`throws` with HTTP-like codes, UTF-8 only, atomic replace). `Storage` now has two disks for text files, chosen
+by `FILESYSTEM_DISK` as in Laravel: `database` (the default, shared by every copy of the app) and `local`
+(files under `STORAGE_ROOT`, default `storage/app`; content type from the extension). The path check got
+stricter for it: no part may start with `.` (no `.env`, `.git`). Tested: examples/blog's ExportTest runs on
+both disks. Binary files still go to S3/R2 only (a `.png` is not UTF-8).
+
+**L9 (2026-12-13): related tables in the query builder.** For each table a model belongs to (an `X_id` column
+whose plural is a table), the builder gets `whereXColumn`, `whereXColumnIn`, `whereXColumnNull/NotNull` and
+`orderByXColumn[Desc]` for the parent's columns (not its `id`, not hidden ones, not a name the model already
+uses). Laravel spells this `whereRelation('user', 'name', ...)` or an explicit `join`. Built as subqueries
+(`user_id IN (SELECT id FROM users WHERE name = ?)`, `ORDER BY (SELECT name FROM users WHERE users.id =
+posts.user_id)`), not as a JOIN: the SQL keeps one table in FROM, so no column becomes ambiguous, rows are never
+repeated, `count()`/`delete()`/`whereAny` work unchanged, and every fragment is still a literal (G6). Two
+conditions on the parent are about the same parent row because the key picks one. Not built: has-many
+(`whereHas`), which would need the child model and an import cycle; many-to-many already has `whereTagId`.
+
+**L10 (2026-12-14, owner: "do all of it, don't ask"):** `whereHasPosts()`, `whereDoesntHavePosts()` and
+`whereHasPostViews(...)` on the parent's builder (subqueries on the child's `X_id`; each child condition is its
+own subquery, unlike Laravel's closure). Mail: `MAIL_MAILER=smtp` through Pin's `smtp_send()` (design/smtp.md);
+Tack builds the MIME (RFC 2047 subject, base64 UTF-8 parts). WebSockets: `Route::ws('/chat/{room}', [C::class,
+'join'])` runs the middleware, refuses a browser `Origin` other than `APP_URL` / `WS_ALLOWED_ORIGINS` with 403,
+then `ws_start()` (design/websocket.md) and the action runs the socket; examples/blog has a chat room over the Hub.
+
+**Not done (next):** `make:model` for a table without an integer `id`; WebSocket tried only with a Python
+client (no browser, no proxy); SMTP only against a fake server.
+
+**Measured (2026-12-13, pin-language/benchmarks `laravel/`, branch bench/laravel):** the same two routes,
+the same JSON checked on every answer, Apple M2 with the load generator on the same machine. Pin + Tack
+153.6k / 86.3k req/s (hello / one SQLite row), Laravel for Rust 0.3.0 103.8k / 53.8k: about 1.5× the
+throughput and a fifth of the memory (1.8–2.5 MB vs 10.8–14.9 MB), **but a worse p99** (5.5 / 10.7 ms vs
+2.2 / 3.1 ms). Cause: the client shared the 8 cores, and a Pin connection stays on one worker, so a worker the
+OS deschedules holds up its connections; Tokio steals work. With the client held to 2 CPUs Pin's p99 is lower
+(1.2 vs 1.5 ms, 2.1 vs 3.0 ms). Work stealing in Pin's scheduler is the open item. Laravel PHP ran only on `artisan serve` (~930 req/s at 8 connections, a
+development server, not a production figure).
+
 ## Implementation order
 
 1. **M1** — package core (`tack::Req`, errors), file routing + 404/405/308, path and query parameters,
