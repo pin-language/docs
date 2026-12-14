@@ -531,6 +531,17 @@ Tack builds the MIME (RFC 2047 subject, base64 UTF-8 parts). WebSockets: `Route:
 'join'])` runs the middleware, refuses a browser `Origin` other than `APP_URL` / `WS_ALLOWED_ORIGINS` with 403,
 then `ws_start()` (design/websocket.md) and the action runs the socket; examples/blog has a chat room over the Hub.
 
+**L11 (2026-12-14): accounting.** The owner plans quotations and invoices with Tack + Next.js; a review of that
+plan found two gaps. (1) Every generated model function opened its own pooled connection, so model calls inside a
+transaction were not in it. Now each has an `...On($db, ...)` twin (`Post::createOn($db, ...)`,
+`$post->saveOn($db)`, `->getOn($db)`), with `tack::begin / commit / rollback`; an error before `commit` rolls back
+when the connection returns to the pool. Chosen over an implicit shared connection because Pin has no globals and
+sharing one handle would need reference counting in the runtime. (2) Pin's `int` wraps, so money helpers fail
+instead: `money_parse / format / add / sub / sum / mul / percent / tax_included` on whole minor units (VAT rounded
+half away from zero); `make:model` refuses `NUMERIC` / `DECIMAL` (Pin reads them as floats). Also
+`tack::next_number($db, series)` (gapless inside a transaction) and `tack::sign_url` (HMAC links with an expiry,
+for a PDF service that serves what Pin strings cannot hold). Not tested: concurrent `next_number` on PostgreSQL.
+
 **Not done (next):** `make:model` for a table without an integer `id`; WebSocket tried only with a Python
 client (no browser, no proxy); SMTP only against a fake server.
 
