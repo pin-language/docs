@@ -29,6 +29,10 @@ Part of the [Pin built-in reference](README.md). Generated from `spec/pin_builti
 | [`mb_strtoupper`](#mb_strtoupper) | Upper-case copy for every script that has letter case. |
 | [`normalizer_normalize`](#normalizer_normalize) | The same text in one Unicode normal form, so that equal-looking strings compare equal. |
 | [`strpos`](#strpos) | Byte position of the first match, or -1. |
+| [`strrpos`](#strrpos) | Byte position of the last match, or -1. |
+| [`stripos`](#stripos) | Like `strpos`, but ASCII letters match either case. -1 when not found. |
+| [`strripos`](#strripos) | Like `strrpos`, but ASCII letters match either case. -1 when not found. |
+| [`substr_count`](#substr_count) | How many times `$needle` occurs, not counting overlaps. |
 | [`str_contains`](#str_contains) | Whether `$needle` occurs in `$haystack`. |
 | [`str_starts_with`](#str_starts_with) | Whether `$s` begins with `$prefix`. |
 | [`str_ends_with`](#str_ends_with) | Whether `$s` ends with `$suffix`. |
@@ -573,6 +577,89 @@ Output:
 
 - An empty needle matches at 0.
 - **PHP:** PHP returns `false` when not found; Pin returns `-1`, so write `strpos($s, $x) < 0`. There is no offset argument yet.
+
+## strrpos
+
+```php
+strrpos(string $haystack, string $needle): int
+```
+
+Byte position of the last match, or -1.
+
+```php
+echo strrpos("a/b/c", "/"), " ", strrpos("abc", "z"), "\n";
+```
+
+Output:
+
+```
+3 -1
+```
+
+- An empty needle matches at the end (the haystack's length).
+- **PHP:** PHP returns `false` when not found; Pin returns `-1`. There is no offset argument yet.
+
+## stripos
+
+```php
+stripos(string $haystack, string $needle): int
+```
+
+Like `strpos`, but ASCII letters match either case. -1 when not found.
+
+```php
+echo stripos("Hello World", "WORLD"), " ", stripos("abc", "z"), "\n";
+```
+
+Output:
+
+```
+6 -1
+```
+
+- Only A-Z / a-z fold; other letters must match exactly (as PHP 8.2+). Use `mb_strtolower` on both for others.
+- **PHP:** PHP returns `false` when not found; Pin returns `-1`.
+
+## strripos
+
+```php
+strripos(string $haystack, string $needle): int
+```
+
+Like `strrpos`, but ASCII letters match either case. -1 when not found.
+
+```php
+echo strripos("a.TXT.txt", ".TXT"), "\n";
+```
+
+Output:
+
+```
+5
+```
+
+- **PHP:** PHP returns `false` when not found; Pin returns `-1`.
+
+## substr_count
+
+```php
+substr_count(string $haystack, string $needle): int
+```
+
+How many times `$needle` occurs, not counting overlaps.
+
+```php
+echo substr_count("a,b,,c", ","), " ", substr_count("aaa", "aa"), "\n";
+```
+
+Output:
+
+```
+3 1
+```
+
+- An empty needle panics, as PHP throws.
+- **PHP:** No offset / length arguments yet.
 
 ## str_contains
 

@@ -94,7 +94,7 @@ Output:
 1 -1 UNIQUE constraint failed: items.name
 ```
 
-- The SQL must be a string literal in your code; every value goes in a `?` placeholder and in the list (`list<string>`, `list<int>` or `list<float>`). SQL built from other values does not compile, so a client cannot inject SQL. Literal pieces may also come from a variable built only from literals, or from a function that returns only literals (its string parameters count when the call passes literals): SQL that several queries share can be written once.
+- The SQL must be a string literal in your code; every value goes in a `?` placeholder and in the list (`list<string>`, `list<int>` or `list<float>`). SQL built from other values does not compile, so a client cannot inject SQL. Literal pieces may also come from a variable built only from literals, an item of a list or map built only from literals (`$cols[$i]` with `$cols = ["id", "name"]`: a whitelist of columns), or a function that returns only literals (its string parameters count when the call passes literals): SQL that several queries share can be written once.
 - A value may be null — `[$name, null]`, a `?string` / `?int` / `?float` variable, or a `list<?string>` — and is then SQL NULL (on SQLite and PostgreSQL alike).
 - Returns -1 when a constraint (UNIQUE, NOT NULL, CHECK, FOREIGN KEY) refuses the change — `db_error($db)` says which. Any other error (bad SQL, wrong number of values) is a bug and panics.
 - One statement per call. Numbers can be passed as strings: SQLite stores `"2"` in an INTEGER column as 2, and PostgreSQL reads each value as the type its column or `?::type` asks for.
@@ -303,6 +303,7 @@ cake 0
 ```
 
 - The class comes from where the value goes: `list<Item> $xs = db_all(...)` or `return db_all(...)` from a function declared `: list<Item>`. Column names are the constructor's parameters (or the public properties); `?T` and parameters with a default may be missing, NULL gives null.
+- A property that is not a constructor parameter keeps its default: `public list<int> $followed_by = [];` next to the constructor, filled afterwards (a second query, then `foreach ($docs as &$d) { ... }`). One class can carry both the row and what belongs to it; no separate flat row class is needed.
 - A row that does not fit (a missing or extra column, a wrong type, the constructor refuses it) is a bug in the program and **panics** (500 in a handler). Tack checks the columns against the class when you build.
 - SQLite has no booleans: read 0 / 1 into an `int`. Same SQL rules as `db_query()` (literal SQL, `?` values).
 - **PHP:** Like PDO's `fetchAll(PDO::FETCH_CLASS, Item::class)`, but typed and checked.
