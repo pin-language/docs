@@ -89,8 +89,12 @@ function log_line(string $s): void { echo $s, "\n"; }
 
 Parameter and return types are required. Recursion works. Parameters may have defaults, last in the list
 and written as literals like property defaults: `function page(string $q, int $limit = 20, bool $desc = false)`;
-a call leaves out trailing ones (`page("tea")`, `page("tea", 5)`). A `&` parameter cannot have one. There are
-no named arguments and no variadics yet.
+a call leaves out trailing ones (`page("tea")`, `page("tea", 5)`). A `&` parameter cannot have one.
+
+Named arguments work as in PHP 8, for functions, methods and constructors you write: `page("tea", desc: true)`
+skips `$limit` (it takes its default), and `new Project("x", budget: 9)`. Names come after any positional
+arguments; an unknown name, a name given twice or a missing parameter without a default does not compile.
+Arguments are evaluated in parameter order. Built-ins take their arguments in order. There are no variadics yet.
 
 A parameter declared with `&` may change the caller's value; the call writes `&` too:
 
@@ -337,7 +341,9 @@ every build, so changed package code stops the build. See
 
 `db_open($path)` gives a `db`; `db_exec`, `db_query` (→ `rows`, read with `db_next` and `db_int` /
 `db_float` / `db_string` / `db_is_null`) and `db_json` run SQL. The SQL must be a string literal and values
-go in `?` placeholders, so SQL injection cannot compile. `db` and `rows` are owned values: they close when
+go in `?` placeholders, so SQL injection cannot compile. Literal pieces may also be a variable built only from
+literals, an item of a list or map built only from literals (`$cols[$i]` with `$cols = ["id", "name"]`: a
+whitelist of columns), `$desc ? " DESC" : ""`, or a function that returns only literals. `db` and `rows` are owned values: they close when
 they go out of scope (also when a handler panics), move on `=`, and are lent to functions. Constraint
 violations make `db_exec` return -1 (`db_error` explains); other SQL errors panic. Details:
 [reference/database.md](reference/database.md). On Linux, building a program that uses the database needs
@@ -374,5 +380,6 @@ http://127.0.0.1:9001 {                 # outgoing: Pin calls http://127.0.0.1:9
 
 ## Not in Pin yet
 
-Inheritance and interfaces, `finally`, WebSocket. Designs for most of these are in
+Inheritance and interfaces, `finally`, variadic `...$args`, binary data (a `bytes` type). Designs for most of
+these are in
 [`design/`](design/).

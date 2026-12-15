@@ -44,7 +44,7 @@ function search(string $path): string {
 Error:
 
 ```text
-example.pn:4: error: db_json(): write the SQL as string literals in the code and pass values with ? placeholders, e.g. db_json($db, "SELECT * FROM t WHERE id = ?", [strval($id)]). A variable works too when it is built only from literals: $sql = "SELECT ..."; if ($sort == "qty") { $sql .= " ORDER BY qty"; }. SQL built from other values could let a client inject SQL
+example.pn:4: error: db_json(): write the SQL as string literals in the code and pass values with ? placeholders, e.g. db_json($db, "SELECT * FROM t WHERE id = ?", [strval($id)]). A variable works too when it is built only from literals: $sql = "SELECT ..."; if ($sort == "qty") { $sql .= " ORDER BY qty"; }, an item of a list or map of literals ($cols[$i] with $cols = ["id", "name"]), or a function that returns only literals. SQL built from other values could let a client inject SQL
 ```
 
 With a placeholder, whatever the value contains is only ever data.
