@@ -176,7 +176,9 @@ these rules, all checked when you compile:
 3. Strings **copy** on assignment, like PHP. String literals are never copied.
 4. Passing a value to a function **lends** it read-only. The function cannot change it, move it or
    return it as is; the caller still owns it afterwards. To change it, make a copy inside, or declare the
-   parameter `&` (it may then change, but still not move, the caller's value).
+   parameter `&` (it may then change, but still not move, the caller's value). A `string` / `?string` / `int` /
+   `float` / `bool` parameter may be assigned to, as in PHP (`$q = trim($q);`): the function then works on its
+   own copy and the caller's value does not change.
 5. `foreach` variables are loans too.
 6. While `foreach` walks over a list or map, you cannot add to it, remove from it or replace it.
 7. A function that returns a list or map hands ownership to the caller.
@@ -226,13 +228,27 @@ There are no global variables. Functions only see their parameters.
 
 ## Strings
 
-`strlen`, `substr` (negative start/length like PHP), `strpos` (returns **-1** when not found, not
-`false`), `str_contains`, `str_starts_with`, `str_ends_with`, `str_repeat`, `strtolower`, `strtoupper`
+`strlen`, `substr` (negative start/length like PHP), `strpos`, `strrpos`, `stripos`, `strripos` (return **-1**
+when not found, not `false`), `substr_count`, `str_contains`, `str_starts_with`, `str_ends_with`, `str_repeat`, `strtolower`, `strtoupper`
 (ASCII letters only, like PHP 8.2+), `trim`, `intval` / `floatval` (leading number; too-big ints saturate at `PHP_INT_MAX` / `PHP_INT_MIN`),
 `strval`.
 
-All of these count **bytes**, like PHP: `strlen("ไทย")` is 9. Character-aware functions (`mb_*`,
-`grapheme_*`) are designed but not built yet.
+All of these count **bytes**, like PHP: `strlen("ไทย")` is 9. `mb_strlen`, `mb_substr` and the other `mb_*`
+functions count characters, and `grapheme_*` count what a reader sees as one letter.
+
+Long text, such as SQL, can be a **heredoc** (PHP 7.3+): `<<<SQL` ... `SQL` works like a `"string"` (escapes,
+`$var`) and `<<<'SQL'` like a `'string'`. The closing marker may be indented; that much indentation comes off
+every line:
+
+```php
+function rows_sql(): string {
+    return <<<SQL
+        SELECT d.id, d.doc_no
+        FROM documents d
+        WHERE d.project_id = ?
+        SQL;
+}
+```
 
 ## Other built-ins
 
@@ -334,7 +350,9 @@ into one binary.
 
 Packages are Git repositories: `pin get github.com/owner/repo@v1.0.0` writes the commit and a SHA-256 of the
 package's `.pn` files to `pin.lock`; `import github.com/owner/repo/module;` then uses it. The hash is checked on
-every build, so changed package code stops the build. See
+every build, so changed package code stops the build. `pin vendor` copies the locked packages into `vendor/`
+next to `pin.lock`; builds use that copy first (no download: CI, containers, private repositories), still
+checked against the hash. See
 [Learn chapter 12](learn/12-modules-and-packages.md).
 
 ## Database (SQLite)
