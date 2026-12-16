@@ -350,12 +350,10 @@ into one binary.
 
 Packages are Git repositories: `pin get github.com/owner/repo@v1.0.0` writes the commit and a SHA-256 of the
 package's `.pn` files to `pin.lock`; `import github.com/owner/repo/module;` then uses it. The hash is checked on
-every build, so changed package code stops the build. `pin.json` next to `pin.lock` is the project's manifest, as `composer.json` next to `composer.lock`: its name,
-the Pin it needs and its packages (`"require": {"pin": ">=0.13.0", "github.com/owner/repo": "v1.0.0"}`, a
-version being a git tag, branch or commit) and its scripts. `pin get` adds to it, `pin install` sets up a fresh
-clone from it, `pin update` moves the lock, `pin script NAME` runs a script, and an older Pin refuses to build a
-project that needs a newer one. `pin build --root DIR` starts local imports at `DIR` instead of the main file's
-folder (Tack's generated `build/src/main.pn` uses it). `pin vendor` copies the locked packages into `vendor/`
+every build, so changed package code stops the build. `pin get` without a version locks the repository's default branch and writes its name (`main`). A framework
+can keep the lock in its own file and folder: `--lock FILE` uses that file instead of `pin.lock` (Tack:
+`tack.lock`, next to its `tack.json`, as Composer's two files), and `--root DIR` starts local imports at `DIR`
+instead of the main file's folder (Tack compiles its generated `build/src/main.pn` with `--root .`). `pin vendor` copies the locked packages into `vendor/`
 next to `pin.lock`; builds use that copy first (no download: CI, containers, private repositories), still
 checked against the hash. See
 [Learn chapter 12](learn/12-modules-and-packages.md).
