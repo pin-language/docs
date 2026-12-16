@@ -552,6 +552,7 @@ initialize, ids, notifications and errors; its README has a complete server.
 | `function () {}`, `fn() =>` | named functions |
 | `include`, `use`, `namespace` | `import prices;` (loads prices.pn from the project folder) and `prices::fn()`; mark callable functions `export` |
 | Composer packages | `pin get github.com/owner/repo@v1.0.0`, then `import github.com/owner/repo/module;` (`pin vendor` copies them into `vendor/` for offline builds) |
+| `composer.json`, `composer install / update`, `composer test` | `pin.json` (`name`, `require` with `"pin": ">=0.13.0"` and packages at a git tag / branch / commit, `scripts`), `pin install`, `pin update`, `pin script test` |
 | `global`, `static`, `const`, `define` | parameters / local variables |
 | `strpos(...) === false` | `strpos(...) < 0` |
 | `explode`, `implode`, `sort`, `rsort` | the same (`sort($xs)` needs a list variable you own) |
